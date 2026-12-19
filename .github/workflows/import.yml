@@ -1,0 +1,35 @@
+name: Import verified VEX pack
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'cityokara53-pixel/VEX-Assets'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download the approved asset bundle and verify all files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release download --pattern 'VEX-Assets.zip' --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          echo '0e2a348d007623c0f6f40543331e2ad5694975d20ae1126afa90504b23cca832  VEX-Assets.zip' | sha256sum -c -
+          unzip -q VEX-Assets.zip -d pack
+          node pack/fetch.mjs verify
+          cp -r pack/. "$GITHUB_WORKSPACE/"
+      - name: Publish verified blocks and catalog
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md fetch.mjs index.json catalog.csv extras licenses packs
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish 944 verified VEX asset files and selective downloader"
+          git push origin HEAD:main
